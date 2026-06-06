@@ -1,0 +1,119 @@
+{% extends "base.html" %}
+
+{% block title %}Register - ElegantStore{% endblock %}
+
+{% block content %}
+<div class="container">
+    <div class="auth-card">
+        <h2>Create Account ✨</h2>
+        <p class="text-center text-muted mb-4">Join us for exclusive deals!</p>
+        
+        <form id="registerForm">
+            <div class="mb-3">
+                <label class="form-label">Full Name</label>
+                <div class="input-group">
+                    <span class="input-group-text"><i class="fas fa-user"></i></span>
+                    <input type="text" class="form-control" id="name" required placeholder="John Doe">
+                </div>
+            </div>
+            
+            <div class="mb-3">
+                <label class="form-label">Email Address</label>
+                <div class="input-group">
+                    <span class="input-group-text"><i class="fas fa-envelope"></i></span>
+                    <input type="email" class="form-control" id="email" required placeholder="john@example.com">
+                </div>
+            </div>
+            
+            <div class="mb-3">
+                <label class="form-label">Password</label>
+                <div class="input-group">
+                    <span class="input-group-text"><i class="fas fa-lock"></i></span>
+                    <input type="password" class="form-control" id="password" required placeholder="Minimum 6 characters">
+                </div>
+                <small class="text-muted">Password must be at least 6 characters long</small>
+            </div>
+            
+            <div class="mb-3">
+                <label class="form-label">Confirm Password</label>
+                <div class="input-group">
+                    <span class="input-group-text"><i class="fas fa-check"></i></span>
+                    <input type="password" class="form-control" id="confirmPassword" required>
+                </div>
+            </div>
+            
+            <button type="submit" class="btn btn-primary w-100">
+                <i class="fas fa-user-plus"></i> Register
+            </button>
+        </form>
+        
+        <div class="text-center mt-4">
+            <p class="text-muted">Already have an account? <a href="/login">Login here</a></p>
+        </div>
+    </div>
+</div>
+
+<script>
+    document.getElementById('registerForm').addEventListener('submit', async (e) => {
+        e.preventDefault();
+        
+        const name = document.getElementById('name').value;
+        const email = document.getElementById('email').value;
+        const password = document.getElementById('password').value;
+        const confirmPassword = document.getElementById('confirmPassword').value;
+        
+        if (password !== confirmPassword) {
+            showToast('Passwords do not match!', 'error');
+            return;
+        }
+        
+        if (password.length < 6) {
+            showToast('Password must be at least 6 characters!', 'error');
+            return;
+        }
+        
+        showLoading();
+        
+        try {
+            const response = await fetch('/api/register', {
+                method: 'POST',
+                headers: {'Content-Type': 'application/json'},
+                body: JSON.stringify({name, email, password})
+            });
+            
+            const data = await response.json();
+            
+            if (data.success) {
+                showToast('Registration successful! Please login.', 'success');
+                setTimeout(() => window.location.href = '/login', 1500);
+            } else {
+                showToast('Registration failed: ' + data.error, 'error');
+            }
+        } catch (error) {
+            showToast('Registration failed: ' + error.message, 'error');
+        }
+        
+        hideLoading();
+    });
+    
+    function showLoading() {
+        const btn = document.querySelector('button[type="submit"]');
+        btn.innerHTML = '<span class="spinner-border spinner-border-sm"></span> Creating account...';
+        btn.disabled = true;
+    }
+    
+    function hideLoading() {
+        const btn = document.querySelector('button[type="submit"]');
+        btn.innerHTML = '<i class="fas fa-user-plus"></i> Register';
+        btn.disabled = false;
+    }
+    
+    function showToast(message, type) {
+        const toast = document.createElement('div');
+        toast.className = `toast-notification toast-${type}`;
+        toast.innerHTML = `<div>${type === 'success' ? '✅' : '❌'} ${message}</div>`;
+        document.body.appendChild(toast);
+        setTimeout(() => toast.remove(), 3000);
+    }
+</script>
+{% endblock %}

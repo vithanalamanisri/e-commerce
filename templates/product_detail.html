@@ -1,0 +1,305 @@
+{% extends "base.html" %}
+
+{% block title %}{{ slug }} - ElegantStore{% endblock %}
+
+{% block content %}
+<div class="container py-5">
+    <div id="product-detail-container">
+        <div class="text-center py-5">
+            <div class="spinner"></div>
+        </div>
+    </div>
+</div>
+
+<style>
+    .product-detail-card {
+        background: white;
+        border-radius: 20px;
+        overflow: hidden;
+        box-shadow: 0 10px 40px rgba(0,0,0,0.1);
+    }
+    
+    .product-detail-image {
+        width: 100%;
+        height: 500px;
+        object-fit: cover;
+    }
+    
+    .product-detail-info {
+        padding: 40px;
+    }
+    
+    .product-detail-title {
+        font-size: 2rem;
+        font-weight: 700;
+        margin-bottom: 15px;
+        color: #1f2937;
+    }
+    
+    .product-detail-brand {
+        color: #6b7280;
+        margin-bottom: 15px;
+        font-size: 1rem;
+    }
+    
+    .product-detail-price {
+        font-size: 2.5rem;
+        font-weight: 800;
+        color: #2563eb;
+        margin-bottom: 20px;
+    }
+    
+    .product-detail-rating {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        margin-bottom: 20px;
+    }
+    
+    .stars {
+        color: #fbbf24;
+        font-size: 1.2rem;
+    }
+    
+    .product-detail-stock {
+        display: inline-block;
+        padding: 5px 15px;
+        border-radius: 20px;
+        font-size: 0.9rem;
+        font-weight: 600;
+        margin-bottom: 20px;
+    }
+    
+    .in-stock {
+        background: #d1fae5;
+        color: #065f46;
+    }
+    
+    .out-stock {
+        background: #fee2e2;
+        color: #991b1b;
+    }
+    
+    .quantity-selector {
+        display: flex;
+        align-items: center;
+        gap: 15px;
+        margin-bottom: 25px;
+    }
+    
+    .quantity-btn {
+        width: 40px;
+        height: 40px;
+        border: 1px solid #e5e7eb;
+        background: white;
+        border-radius: 10px;
+        font-size: 1.2rem;
+        cursor: pointer;
+        transition: all 0.3s ease;
+    }
+    
+    .quantity-btn:hover {
+        background: #2563eb;
+        color: white;
+        border-color: #2563eb;
+    }
+    
+    .quantity-input {
+        width: 60px;
+        height: 40px;
+        text-align: center;
+        border: 1px solid #e5e7eb;
+        border-radius: 10px;
+        font-size: 1rem;
+    }
+    
+    .btn-add-cart-large {
+        background: #2563eb;
+        color: white;
+        border: none;
+        padding: 15px 40px;
+        border-radius: 12px;
+        font-size: 1.1rem;
+        font-weight: 600;
+        width: 100%;
+        transition: all 0.3s ease;
+    }
+    
+    .btn-add-cart-large:hover {
+        background: #1d4ed8;
+        transform: translateY(-2px);
+    }
+    
+    .product-detail-description {
+        margin-top: 30px;
+        padding-top: 30px;
+        border-top: 1px solid #e5e7eb;
+    }
+    
+    .product-detail-description h4 {
+        margin-bottom: 15px;
+    }
+    
+    @media (max-width: 768px) {
+        .product-detail-image {
+            height: 300px;
+        }
+        .product-detail-info {
+            padding: 20px;
+        }
+        .product-detail-title {
+            font-size: 1.5rem;
+        }
+        .product-detail-price {
+            font-size: 1.8rem;
+        }
+    }
+</style>
+
+<script>
+    const slug = "{{ slug }}";
+    
+    async function loadProductDetail() {
+        try {
+            const response = await fetch(`/api/products/${slug}`);
+            const product = await response.json();
+            
+            if (product.error) {
+                document.getElementById('product-detail-container').innerHTML = `
+                    <div class="alert alert-danger text-center">
+                        <h3>Product not found</h3>
+                        <a href="/" class="btn btn-primary mt-3">Back to Home</a>
+                    </div>
+                `;
+                return;
+            }
+            
+            displayProductDetail(product);
+        } catch (error) {
+            console.error('Error loading product:', error);
+            document.getElementById('product-detail-container').innerHTML = `
+                <div class="alert alert-danger text-center">Failed to load product details</div>
+            `;
+        }
+    }
+    
+    function displayProductDetail(product) {
+        const stars = '★'.repeat(Math.floor(product.rating || 4)) + '☆'.repeat(5 - Math.floor(product.rating || 4));
+        const stockStatus = product.stock > 0 ? 
+            `<span class="product-detail-stock in-stock"><i class="fas fa-check-circle"></i> In Stock (${product.stock} available)</span>` :
+            `<span class="product-detail-stock out-stock"><i class="fas fa-times-circle"></i> Out of Stock</span>`;
+        
+        const container = document.getElementById('product-detail-container');
+        container.innerHTML = `
+            <div class="row">
+                <div class="col-lg-12">
+                    <div class="product-detail-card">
+                        <div class="row g-0">
+                            <div class="col-md-6">
+                                <img src="${product.image_url || 'https://via.placeholder.com/600x500?text=Product'}" 
+                                     class="product-detail-image" 
+                                     alt="${product.name}"
+                                     onerror="this.src='https://via.placeholder.com/600x500?text=Product'">
+                            </div>
+                            <div class="col-md-6">
+                                <div class="product-detail-info">
+                                    <div class="product-detail-brand">
+                                        <i class="fas fa-tag"></i> ${product.brand || 'Premium Brand'}
+                                    </div>
+                                    <h1 class="product-detail-title">${escapeHtml(product.name)}</h1>
+                                    <div class="product-detail-rating">
+                                        <div class="stars">${stars}</div>
+                                        <span>(${product.rating || 4.5})</span>
+                                    </div>
+                                    <div class="product-detail-price">
+                                        $${product.price.toFixed(2)}
+                                    </div>
+                                    ${stockStatus}
+                                    <div class="product-detail-description">
+                                        <h4>Product Details</h4>
+                                        <p>${escapeHtml(product.description)}</p>
+                                    </div>
+                                    <div class="mt-4">
+                                        <div class="quantity-selector">
+                                            <button class="quantity-btn" onclick="decrementQuantity()">-</button>
+                                            <input type="number" id="quantity" class="quantity-input" value="1" min="1" max="${product.stock}">
+                                            <button class="quantity-btn" onclick="incrementQuantity(${product.stock})">+</button>
+                                        </div>
+                                        <button class="btn-add-cart-large" onclick="addToCartFromDetail(${product.id}, '${escapeHtml(product.name).replace(/'/g, "\\'")}', ${product.price}, '${product.image_url || ''}')">
+                                            <i class="fas fa-shopping-cart"></i> Add to Cart
+                                        </button>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        `;
+    }
+    
+    function incrementQuantity(maxStock) {
+        let qty = parseInt(document.getElementById('quantity').value);
+        if (qty < maxStock) {
+            document.getElementById('quantity').value = qty + 1;
+        }
+    }
+    
+    function decrementQuantity() {
+        let qty = parseInt(document.getElementById('quantity').value);
+        if (qty > 1) {
+            document.getElementById('quantity').value = qty - 1;
+        }
+    }
+    
+    function addToCartFromDetail(productId, name, price, imageUrl) {
+        const quantity = parseInt(document.getElementById('quantity').value);
+        let cart = JSON.parse(localStorage.getItem('cart') || '[]');
+        
+        const existingItem = cart.find(item => item.product_id === productId);
+        
+        if (existingItem) {
+            existingItem.quantity += quantity;
+        } else {
+            cart.push({
+                product_id: productId,
+                name: name,
+                price: price,
+                quantity: quantity,
+                image_url: imageUrl
+            });
+        }
+        
+        localStorage.setItem('cart', JSON.stringify(cart));
+        showToast(`${name} added to cart!`, 'success');
+        updateCartCount();
+    }
+    
+    function escapeHtml(text) {
+        if (!text) return '';
+        const div = document.createElement('div');
+        div.textContent = text;
+        return div.innerHTML;
+    }
+    
+    function showToast(message, type) {
+        const toast = document.createElement('div');
+        toast.className = `toast-notification toast-${type}`;
+        toast.innerHTML = `<div style="display: flex; align-items: center; gap: 10px;"><span>✅</span><span>${message}</span></div>`;
+        document.body.appendChild(toast);
+        setTimeout(() => toast.remove(), 3000);
+    }
+    
+    function updateCartCount() {
+        const cart = JSON.parse(localStorage.getItem('cart') || '[]');
+        const count = cart.reduce((sum, item) => sum + item.quantity, 0);
+        const badge = document.getElementById('cart-count');
+        if (badge) {
+            badge.textContent = count;
+            badge.style.display = count > 0 ? 'inline-block' : 'none';
+        }
+    }
+    
+    loadProductDetail();
+</script>
+{% endblock %}

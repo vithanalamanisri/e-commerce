@@ -1,0 +1,177 @@
+{% extends "base.html" %}
+
+{% block title %}Checkout - ElegantStore{% endblock %}
+
+{% block content %}
+<div class="container">
+    <h1 class="mb-4">📝 Checkout</h1>
+    
+    <div class="row">
+        <div class="col-md-7">
+            <div class="cart-container">
+                <h4>Shipping Information</h4>
+                <form id="checkoutForm">
+                    <div class="mb-3">
+                        <label class="form-label">Full Name</label>
+                        <input type="text" class="form-control" id="fullName" required>
+                    </div>
+                    
+                    <div class="mb-3">
+                        <label class="form-label">Address</label>
+                        <textarea class="form-control" id="address" rows="3" required placeholder="Street address, city, state, ZIP code"></textarea>
+                    </div>
+                    
+                    <div class="row">
+                        <div class="col-md-6 mb-3">
+                            <label class="form-label">Phone Number</label>
+                            <input type="tel" class="form-control" id="phone" required>
+                        </div>
+                        <div class="col-md-6 mb-3">
+                            <label class="form-label">Email</label>
+                            <input type="email" class="form-control" id="email" required>
+                        </div>
+                    </div>
+                    
+                    <h4 class="mt-4">Payment Method</h4>
+                    <div class="mb-3">
+                        <div class="form-check">
+                            <input class="form-check-input" type="radio" name="paymentMethod" id="card" value="card" checked>
+                            <label class="form-check-label" for="card">
+                                <i class="fab fa-cc-visa"></i> Credit/Debit Card
+                            </label>
+                        </div>
+                        <div class="form-check">
+                            <input class="form-check-input" type="radio" name="paymentMethod" id="paypal" value="paypal">
+                            <label class="form-check-label" for="paypal">
+                                <i class="fab fa-paypal"></i> PayPal
+                            </label>
+                        </div>
+                        <div class="form-check">
+                            <input class="form-check-input" type="radio" name="paymentMethod" id="cod" value="cod">
+                            <label class="form-check-label" for="cod">
+                                <i class="fas fa-money-bill"></i> Cash on Delivery
+                            </label>
+                        </div>
+                    </div>
+                    
+                    <button type="submit" class="btn btn-success w-100">
+                        <i class="fas fa-check-circle"></i> Place Order
+                    </button>
+                </form>
+            </div>
+        </div>
+        
+        <div class="col-md-5">
+            <div class="cart-container">
+                <h4>Your Order</h4>
+                <div id="orderItems"></div>
+                <hr>
+                <div id="orderTotal"></div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+    function loadOrderSummary() {
+        const cart = JSON.parse(localStorage.getItem('cart') || '[]');
+        const itemsContainer = document.getElementById('orderItems');
+        const totalContainer = document.getElementById('orderTotal');
+        
+        if (cart.length === 0) {
+            window.location.href = '/cart';
+            return;
+        }
+        
+        itemsContainer.innerHTML = cart.map(item => `
+            <div class="d-flex justify-content-between mb-2">
+                <span>${item.name} x ${item.quantity}</span>
+                <span>$${(item.price * item.quantity).toFixed(2)}</span>
+            </div>
+        `).join('');
+        
+        const subtotal = cart.reduce((sum, item) => sum + (item.price * item.quantity), 0);
+        const tax = subtotal * 0.1;
+        const shipping = subtotal > 100 ? 0 : 10;
+        const total = subtotal + tax + shipping;
+        
+        totalContainer.innerHTML = `
+            <div class="d-flex justify-content-between mb-2">
+                <span>Subtotal:</span>
+                <span>$${subtotal.toFixed(2)}</span>
+            </div>
+            <div class="d-flex justify-content-between mb-2">
+                <span>Tax:</span>
+                <span>$${tax.toFixed(2)}</span>
+            </div>
+            <div class="d-flex justify-content-between mb-2">
+                <span>Shipping:</span>
+                <span>${shipping === 0 ? 'FREE' : '$' + shipping.toFixed(2)}</span>
+            </div>
+            <hr>
+            <div class="d-flex justify-content-between">
+                <strong>Total:</strong>
+                <strong style="font-size: 1.3rem; color: #28a745;">$${total.toFixed(2)}</strong>
+            </div>
+        `;
+    }
+    
+    document.getElementById('checkoutForm').addEventListener('submit', async (e) => {
+        e.preventDefault();
+        
+        const cart = JSON.parse(localStorage.getItem('cart') || '[]');
+        const shipping_address = document.getElementById('address').value;
+        const payment_method = document.querySelector('input[name="paymentMethod"]:checked').value;
+        
+        showLoading();
+        
+        try {
+            const response = await fetch('/api/orders', {
+                method: 'POST',
+                headers: {'Content-Type': 'application/json'},
+                body: JSON.stringify({
+                    cart_items: cart,
+                    shipping_address: shipping_address,
+                    payment_method: payment_method
+                })
+            });
+            
+            const data = await response.json();
+            
+            if (data.success) {
+                localStorage.removeItem('cart');
+                showToast('Order placed successfully!', 'success');
+                setTimeout(() => window.location.href = '/orders', 1500);
+            } else {
+                showToast('Order failed: ' + data.error, 'error');
+            }
+        } catch (error) {
+            showToast('Order failed: ' + error.message, 'error');
+        }
+        
+        hideLoading();
+    });
+    
+    function showLoading() {
+        const btn = document.querySelector('button[type="submit"]');
+        btn.innerHTML = '<span class="spinner-border spinner-border-sm"></span> Processing...';
+        btn.disabled = true;
+    }
+    
+    function hideLoading() {
+        const btn = document.querySelector('button[type="submit"]');
+        btn.innerHTML = '<i class="fas fa-check-circle"></i> Place Order';
+        btn.disabled = false;
+    }
+    
+    function showToast(message, type) {
+        const toast = document.createElement('div');
+        toast.className = `toast-notification toast-${type}`;
+        toast.innerHTML = `<div>${type === 'success' ? '✅' : '❌'} ${message}</div>`;
+        document.body.appendChild(toast);
+        setTimeout(() => toast.remove(), 3000);
+    }
+    
+    loadOrderSummary();
+</script>
+{% endblock %}

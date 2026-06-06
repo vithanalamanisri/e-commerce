@@ -1,0 +1,147 @@
+{% extends "base.html" %}
+
+{% block title %}Shop - Premium Store{% endblock %}
+
+{% block content %}
+<div class="container py-5">
+    <div class="row">
+        <!-- Sidebar Filters -->
+        <div class="col-lg-3">
+            <div class="filter-sidebar">
+                <h4 class="filter-title">Filters</h4>
+                <hr>
+                
+                <div class="mb-4">
+                    <label class="fw-bold mb-2">Sort By</label>
+                    <select class="form-select" id="sort-select" onchange="applyFilters()">
+                        <option value="newest">Newest First</option>
+                        <option value="price_low">Price: Low to High</option>
+                        <option value="price_high">Price: High to Low</option>
+                        <option value="rating">Top Rated</option>
+                    </select>
+                </div>
+                
+                <div class="mb-4">
+                    <label class="fw-bold mb-2">Price Range</label>
+                    <div class="d-flex gap-2">
+                        <input type="number" class="form-control" id="min-price" placeholder="Min" onchange="applyFilters()">
+                        <input type="number" class="form-control" id="max-price" placeholder="Max" onchange="applyFilters()">
+                    </div>
+                </div>
+                
+                <button class="btn btn-primary w-100" onclick="resetFilters()">Reset Filters</button>
+            </div>
+        </div>
+        
+        <!-- Products Grid -->
+        <div class="col-lg-9">
+            <div class="d-flex justify-content-between align-items-center mb-4">
+                <h3 class="mb-0">All Products</h3>
+                <div id="product-count" class="text-muted"></div>
+            </div>
+            
+            <div class="row g-4" id="products-container">
+                <div class="col-12 text-center">
+                    <div class="spinner-premium mx-auto"></div>
+                </div>
+            </div>
+            
+            <div id="pagination-container" class="mt-4"></div>
+        </div>
+    </div>
+</div>
+
+<script>
+let currentPage = 1;
+let totalPages = 1;
+
+async function loadProducts() {
+    const category = new URLSearchParams(location.search).get('category');
+    const sort = document.getElementById('sort-select')?.value || 'newest';
+    const minPrice = document.getElementById('min-price')?.value || '';
+    const maxPrice = document.getElementById('max-price')?.value || '';
+    
+    let url = `/api/products?page=${currentPage}&sort=${sort}`;
+    if (category) url += `&category=${category}`;
+    if (minPrice) url += `&min_price=${minPrice}`;
+    if (maxPrice) url += `&max_price=${maxPrice}`;
+    
+    const response = await fetch(url);
+    const data = await response.json();
+    
+    totalPages = data.total_pages;
+    document.getElementById('product-count').textContent = `${data.total} products found`;
+    displayProducts(data.products);
+    displayPagination();
+}
+
+function displayProducts(products) {
+    const container = document.getElementById('products-container');
+    
+    if (products.length === 0) {
+        container.innerHTML = '<div class="col-12 text-center py-5"><h4>No products found</h4></div>';
+        return;
+    }
+    
+    container.innerHTML = products.map(product => `
+        <div class="col-md-4 col-sm-6">
+            <div class="product-card-premium">
+                <div class="product-image" onclick="location.href='/product/${product.slug}'">
+                    <img src="${product.image_url || 'https://via.placeholder.com/400'}" alt="${product.name}">
+                </div>
+                <div class="product-info">
+                    <div class="product-rating">
+                        <div class="stars">${'★'.repeat(Math.floor(product.rating || 4))}</div>
+                    </div>
+                    <div class="product-title">${product.name}</div>
+                    <div class="product-price">
+                        <span class="current-price">$${product.price}</span>
+                    </div>
+                    <button class="btn-add-cart" onclick="addToCart(${product.id}, '${product.name}', ${product.price}, '${product.image_url}')">
+                        Add to Cart
+                    </button>
+                </div>
+            </div>
+        </div>
+    `).join('');
+}
+
+function displayPagination() {
+    const container = document.getElementById('pagination-container');
+    if (totalPages <= 1) {
+        container.innerHTML = '';
+        return;
+    }
+    
+    let html = '<div class="pagination-premium">';
+    for (let i = 1; i <= totalPages; i++) {
+        html += `<div class="page-item ${i === currentPage ? 'active' : ''}">
+                    <a class="page-link" href="#" onclick="goToPage(${i}); return false;">${i}</a>
+                </div>`;
+    }
+    html += '</div>';
+    container.innerHTML = html;
+}
+
+function goToPage(page) {
+    currentPage = page;
+    loadProducts();
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+}
+
+function applyFilters() {
+    currentPage = 1;
+    loadProducts();
+}
+
+function resetFilters() {
+    document.getElementById('sort-select').value = 'newest';
+    document.getElementById('min-price').value = '';
+    document.getElementById('max-price').value = '';
+    currentPage = 1;
+    loadProducts();
+}
+
+loadProducts();
+</script>
+{% endblock %}
